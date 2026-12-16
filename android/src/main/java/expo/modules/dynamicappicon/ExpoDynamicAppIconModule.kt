@@ -9,7 +9,9 @@ class ExpoDynamicAppIconModule : Module() {
     override fun definition() = ModuleDefinition {
         Name("ExpoDynamicAppIcon")
 
-        Function("setAppIcon") { name: String? ->
+        // Returns the new icon name, or false on failure. Explicit type args
+        // because String/Boolean infers an intersection type that won't reify.
+        Function<Any, String?>("setAppIcon") { name: String? ->
             try {
                 SharedObject.packageName = context.packageName
                 SharedObject.pm = pm

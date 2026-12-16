@@ -1,6 +1,6 @@
 {
   "name": "@bsky.app/expo-dynamic-app-icon",
-  "version": "1.8.5",
+  "version": "1.8.6",
   "description": "Programmatically change the app icon in Expo.",
   "main": "build/index.js",
   "types": "build/index.d.ts",
@@ -50,7 +50,7 @@
     "typescript": "^5.9.2"
   },
   "peerDependencies": {
-    "expo": "^52 || ^53 || ^54",
+    "expo": "^52 || ^53 || ^54 || ^55 || ^56 || ^57 || ^58 || ^59",
     "react": "*",
     "react-native": "*"
   },
