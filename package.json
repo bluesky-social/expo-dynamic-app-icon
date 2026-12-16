@@ -50,7 +50,7 @@
     "typescript": "^5.9.2"
   },
   "peerDependencies": {
-    "expo": "^52 || ^53 || ^54",
+    "expo": "^52 || ^53 || ^54 || ^55 || ^56 || ^57 || ^58 || ^59",
     "react": "*",
     "react-native": "*"
   },
