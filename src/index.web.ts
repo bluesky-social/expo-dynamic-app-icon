@@ -1,15 +1,13 @@
-import { DynamicAppIconRegistry } from "./types";
+import { UnavailabilityError } from "expo";
 
-export type IconName = DynamicAppIconRegistry["IconName"] | (string & {});
+import type { IconName } from "./index";
 
-export function setAppIcon(
-  name: IconName | null
-): IconName | "DEFAULT" | false {
-  console.error("setAppIcon is not supported on web");
-  return false;
+export type { IconName, Register } from "./index";
+
+export async function setAppIcon(_name: IconName | null): Promise<void> {
+  throw new UnavailabilityError("ExpoDynamicAppIcon", "setAppIcon");
 }
 
-export function getAppIcon(): IconName | "DEFAULT" {
-  console.error("getAppIcon is not supported on web");
-  return "";
+export async function getAppIcon(): Promise<IconName | null> {
+  throw new UnavailabilityError("ExpoDynamicAppIcon", "getAppIcon");
 }

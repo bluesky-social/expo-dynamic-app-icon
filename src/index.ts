@@ -1,14 +1,46 @@
 import ExpoDynamicAppIconModule from "./ExpoDynamicAppIconModule";
-import { DynamicAppIconRegistry } from "./types";
 
-export type IconName = DynamicAppIconRegistry["IconName"] | (string & {});
+/**
+ * Augment this interface to narrow `IconName` to the icons in your config
+ * plugin:
+ *
+ * ```ts
+ * declare module "@bsky.app/expo-dynamic-app-icon" {
+ *   interface Register {
+ *     iconName: "dark" | "classic";
+ *   }
+ * }
+ * ```
+ */
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
+export interface Register {}
 
-export function setAppIcon(
-  name: IconName | null
-): IconName | "DEFAULT" | false {
+export type IconName = Register extends { iconName: infer T extends string }
+  ? T
+  : string;
+
+/**
+ * Switches the app icon. Pass `null` to go back to the primary icon.
+ *
+ * Rejects with `ERR_APP_ICON_NOT_FOUND` if the icon isn't in the build,
+ * `ERR_APP_ICON_UNSUPPORTED` if the device can't change icons, or
+ * `ERR_APP_ICON_FAILED` if the OS refused.
+ *
+ * On iOS this resolves once the icon has changed, and the system shows an
+ * alert saying so.
+ *
+ * On Android, if the app was opened from the icon being replaced, the switch
+ * waits until the app goes to the background, because Android closes the
+ * app's screens when the icon they were opened from is disabled. `getAppIcon`
+ * reports the new icon straight away.
+ */
+export function setAppIcon(name: IconName | null): Promise<void> {
   return ExpoDynamicAppIconModule.setAppIcon(name);
 }
 
-export function getAppIcon(): IconName | "DEFAULT" {
-  return ExpoDynamicAppIconModule.getAppIcon();
+/**
+ * Resolves to the current alternate icon, or `null` for the primary icon.
+ */
+export function getAppIcon(): Promise<IconName | null> {
+  return ExpoDynamicAppIconModule.getAppIcon() as Promise<IconName | null>;
 }
