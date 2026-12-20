@@ -1,14 +1,45 @@
-import { Button, Text, View } from "react-native";
-
 import {
   getAppIcon,
   IconName,
   setAppIcon,
 } from "@bsky.app/expo-dynamic-app-icon";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { Button, Linking, Text, View } from "react-native";
+
+declare module "@bsky.app/expo-dynamic-app-icon" {
+  interface Register {
+    iconName: "light" | "dark";
+  }
+}
 
 export default function App() {
-  const [iconName, setIconName] = useState<IconName | "DEFAULT">();
+  const [icon, setIcon] = useState<IconName | null>();
+  const [error, setError] = useState<string>();
+
+  useEffect(() => {
+    getAppIcon().then(setIcon, (e) => setError(String(e)));
+  }, []);
+
+  // For testing from the command line, e.g. dynamicappiconexample://set/dark
+  useEffect(() => {
+    const onUrl = (url: string | null) => {
+      const name = url?.match(/:\/\/set\/(\w+)/)?.[1];
+      if (name) change(name === "default" ? null : (name as IconName));
+    };
+    Linking.getInitialURL().then(onUrl);
+    const subscription = Linking.addEventListener("url", (e) => onUrl(e.url));
+    return () => subscription.remove();
+  }, []);
+
+  async function change(name: IconName | null) {
+    setError(undefined);
+    try {
+      await setAppIcon(name);
+      setIcon(await getAppIcon());
+    } catch (e) {
+      setError(String(e));
+    }
+  }
 
   return (
     <View
@@ -17,33 +48,16 @@ export default function App() {
         backgroundColor: "white",
         alignItems: "center",
         justifyContent: "center",
+        gap: 16,
       }}
     >
-      <View style={{ marginBottom: 16 }}>
-        <Button title="get icon!" onPress={() => setIconName(getAppIcon())} />
-        <Text style={{ textAlign: "center" }}>
-          {iconName || "Press Button!"}
-        </Text>
-      </View>
-
-      <View style={{ marginBottom: 16 }}>
-        <Button
-          title="change default icon"
-          onPress={() => console.log(setAppIcon(null))}
-        />
-      </View>
-
-      <View style={{ marginBottom: 16 }}>
-        <Button
-          title="change light icon"
-          onPress={() => console.log(setAppIcon("light"))}
-        />
-      </View>
-
-      <Button
-        title="change dark icon"
-        onPress={() => console.log(setAppIcon("dark"))}
-      />
+      <Text testID="current-icon">
+        Current icon: {icon === undefined ? "…" : (icon ?? "default")}
+      </Text>
+      {error && <Text style={{ color: "red" }}>{error}</Text>}
+      <Button title="Default" onPress={() => change(null)} />
+      <Button title="Light (PNG)" onPress={() => change("light")} />
+      <Button title="Dark (.icon / adaptive)" onPress={() => change("dark")} />
     </View>
   );
 }

@@ -11,16 +11,11 @@
       "resizeMode": "contain",
       "backgroundColor": "#ffffff"
     },
-    "updates": {
-      "fallbackToCacheTimeout": 0
-    },
-    "assetBundlePatterns": ["**/*"],
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "expo.modules.dynamicappicon.example"
     },
     "android": {
-      "edgeToEdgeEnabled": true,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#FFFFFF"
@@ -36,16 +31,19 @@
         {
           "light": {
             "ios": "./assets/ios_icon_default_light.png",
-            "android": "./assets/android_icon_default_light.png",
-            "prerendered": true
+            "android": "./assets/android_icon_default_light.png"
           },
           "dark": {
-            "ios": "./assets/ios_icon_default_dark.png",
-            "android": "./assets/android_icon_default_dark.png",
-            "prerendered": true
+            "ios": "./assets/dark.icon",
+            "android": {
+              "foregroundImage": "./assets/adaptive-icon.png",
+              "backgroundColor": "#000000",
+              "monochromeImage": "./assets/adaptive-icon.png"
+            }
           }
         }
       ]
-    ]
+    ],
+    "scheme": "dynamicappiconexample"
   }
 }
