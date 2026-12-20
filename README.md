@@ -83,17 +83,19 @@ declare module "@bsky.app/expo-dynamic-app-icon" {
 ```ts
 import {
   getAppIcon,
-  resetAppIcon,
-  setAppIcon,
+  resetAppIconAsync,
+  setAppIconAsync,
 } from "@bsky.app/expo-dynamic-app-icon";
 
-await setAppIcon("dark"); // switch to an alternate icon
-await resetAppIcon(); // back to the primary icon
+await setAppIconAsync("dark"); // switch to an alternate icon
+await resetAppIconAsync(); // back to the primary icon
 
-const icon = await getAppIcon(); // "dark", or null for the primary icon
+const icon = getAppIcon(); // "dark", or null for the primary icon
 ```
 
-`setAppIcon` and `resetAppIcon` reject with one of these codes:
+`getAppIcon` is synchronous and cheap enough to call during render. `getAppIconAsync` returns the same thing as a promise, read off the JavaScript thread.
+
+`setAppIconAsync` and `resetAppIconAsync` reject with one of these codes:
 
 | Code                       | Meaning                                                             |
 | -------------------------- | ------------------------------------------------------------------- |
@@ -101,12 +103,12 @@ const icon = await getAppIcon(); // "dark", or null for the primary icon
 | `ERR_APP_ICON_UNSUPPORTED` | The device can't change icons, or the plugin isn't applied.         |
 | `ERR_APP_ICON_FAILED`      | The OS refused the change.                                          |
 
-All three functions throw `UnavailabilityError` on web.
+All four functions throw `UnavailabilityError` on web.
 
 ### Platform behaviour
 
-- **iOS** changes the icon straight away and shows a system alert saying so. The app must be in the foreground.
-- **Android** closes an app's screens when the launcher icon they were opened from is disabled. So if the app was opened from the icon being replaced, the switch waits until the app goes to the background (the user leaves the app). It doesn't happen while another app's screen, like a photo picker, is on top of yours. If the app was opened some other way, such as from a deep link, the switch happens straight away. Either way the app keeps running. Only the recents entry for the old icon goes away. `getAppIcon` reports the new icon as soon as `setAppIcon` resolves. If the app is killed before it reaches the background, the change is lost.
+- **iOS** changes the icon straight away and shows a system alert saying so. The app must be in the foreground. `getAppIcon` reads a copy taken at launch by an Expo app delegate subscriber, so a brownfield app that doesn't use `ExpoAppDelegate` has to forward its app delegate calls to Expo.
+- **Android** closes an app's screens when the launcher icon they were opened from is disabled. So if the app was opened from the icon being replaced, the switch waits until the app goes to the background (the user leaves the app). It doesn't happen while another app's screen, like a photo picker, is on top of yours. If the app was opened some other way, such as from a deep link, the switch happens straight away. Either way the app keeps running. Only the recents entry for the old icon goes away. `getAppIcon` reports the new icon as soon as `setAppIconAsync` resolves. If the app is killed before it reaches the background, the change is lost.
 
 ### Removing an icon
 
@@ -126,10 +128,9 @@ You can remove icons from the config at any time. Users who had picked a removed
 
 | 1.x                                                      | 2.0                                                                     |
 | -------------------------------------------------------- | ----------------------------------------------------------------------- |
-| `setAppIcon(name)` returned the name, or `false`         | `await setAppIcon(name)` resolves, or rejects with a code               |
-| `getAppIcon()` returned a string synchronously           | `await getAppIcon()`                                                    |
-| `setAppIcon(null)` went back to the primary icon         | `await resetAppIcon()`                                                  |
-| `getAppIcon()` returned `"DEFAULT"` for the primary icon | `getAppIcon()` resolves to `null`                                       |
+| `setAppIcon(name)` returned the name, or `false`         | `await setAppIconAsync(name)` resolves, or rejects with a code          |
+| `setAppIcon(null)` went back to the primary icon         | `await resetAppIconAsync()`                                             |
+| `getAppIcon()` returned `"DEFAULT"` for the primary icon | `getAppIcon()` returns `null`                                           |
 | Types were generated into `node_modules` at prebuild     | Augment `Register` (see [TypeScript](#typescript))                      |
 | Android closed the app after switching                   | The app keeps running; the switch may wait until it's in the background |
 

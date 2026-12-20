@@ -1,8 +1,9 @@
 import {
   getAppIcon,
+  getAppIconAsync,
   IconName,
-  resetAppIcon,
-  setAppIcon,
+  resetAppIconAsync,
+  setAppIconAsync,
 } from "@bsky.app/expo-dynamic-app-icon";
 import { useEffect, useState } from "react";
 import { Button, Linking, Text, View } from "react-native";
@@ -14,12 +15,8 @@ declare module "@bsky.app/expo-dynamic-app-icon" {
 }
 
 export default function App() {
-  const [icon, setIcon] = useState<IconName | null>();
+  const [icon, setIcon] = useState(getAppIcon);
   const [error, setError] = useState<string>();
-
-  useEffect(() => {
-    getAppIcon().then(setIcon, (e) => setError(String(e)));
-  }, []);
 
   // For testing from the command line, e.g. dynamicappiconexample://set/dark
   useEffect(() => {
@@ -35,8 +32,8 @@ export default function App() {
   async function change(name: IconName | null) {
     setError(undefined);
     try {
-      await (name ? setAppIcon(name) : resetAppIcon());
-      setIcon(await getAppIcon());
+      await (name ? setAppIconAsync(name) : resetAppIconAsync());
+      setIcon(await getAppIconAsync());
     } catch (e) {
       setError(`${(e as { code?: string }).code}: ${(e as Error).message}`);
     }

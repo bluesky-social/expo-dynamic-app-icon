@@ -40,14 +40,16 @@ internal object DynamicAppIcons {
 
   private class PendingChange(val iconName: String?)
 
-  private var pending: PendingChange? = null
+  // Read without the lock, so the sync getter never waits on a binder write.
+  @Volatile private var pending: PendingChange? = null
   // Written on the main thread without the lock, so app start never waits on reconcile.
   @Volatile private var inForeground = false
 
-  fun current(context: Context): String? = synchronized(lock) {
+  fun current(context: Context): String? {
     pending?.let { return it.iconName }
-    val pm = context.packageManager
-    aliases(context).firstOrNull { it.iconName != null && isEnabled(pm, it) }?.iconName
+    // One lookup of enabled components, so a swap in flight can't be read half done.
+    return activities(context, includeDisabled = false)
+      .firstNotNullOfOrNull { toIconAlias(context, it)?.iconName }
   }
 
   fun set(context: Context, iconName: String?): Unit = synchronized(lock) {
@@ -58,7 +60,6 @@ internal object DynamicAppIcons {
     val target = aliases.firstOrNull { it.iconName == iconName }
       ?: throw if (aliases.none { it.iconName == null }) NotConfiguredException() else IconNotFoundException(iconName)
 
-    pending = null
     try {
       val defer = wouldFinishTask(context, pm, aliases, target) &&
         (inForeground || isForeignActivityOnTop(context))
@@ -66,8 +67,10 @@ internal object DynamicAppIcons {
         pending = PendingChange(iconName)
       } else {
         apply(pm, aliases, target)
+        pending = null
       }
     } catch (e: Exception) {
+      pending = null
       throw SetIconFailedException(e)
     }
   }
@@ -84,13 +87,15 @@ internal object DynamicAppIcons {
       // Swapping now would finish our activity under, say, a photo picker.
       return
     }
-    pending = null
     try {
       val aliases = aliases(context)
       val target = aliases.firstOrNull { it.iconName == change.iconName } ?: return
       apply(context.packageManager, aliases, target)
     } catch (e: Exception) {
       Log.e(TAG, "Failed to change the app icon", e)
+    } finally {
+      // Cleared after the swap, so getAppIcon never sees it half done.
+      pending = null
     }
   }
 
@@ -194,11 +199,10 @@ internal object DynamicAppIcons {
   private fun aliases(context: Context): List<IconAlias> =
     activities(context).mapNotNull { toIconAlias(context, it) }
 
-  /** Activities and activity-aliases, including disabled ones. */
-  private fun activities(context: Context): List<ActivityInfo> {
-    val flags = PackageManager.GET_ACTIVITIES or
-      PackageManager.MATCH_DISABLED_COMPONENTS or
-      PackageManager.GET_META_DATA
+  /** Activities and activity-aliases. */
+  private fun activities(context: Context, includeDisabled: Boolean = true): List<ActivityInfo> {
+    var flags = PackageManager.GET_ACTIVITIES or PackageManager.GET_META_DATA
+    if (includeDisabled) flags = flags or PackageManager.MATCH_DISABLED_COMPONENTS
     val pm = context.packageManager
     val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
       pm.getPackageInfo(context.packageName, PackageManager.PackageInfoFlags.of(flags.toLong()))

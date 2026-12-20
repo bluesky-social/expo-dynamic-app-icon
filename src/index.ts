@@ -34,21 +34,29 @@ export type IconName = Register extends { iconName: infer T extends string }
  * app's screens when the icon they were opened from is disabled. `getAppIcon`
  * reports the new icon straight away.
  */
-export function setAppIcon(name: IconName): Promise<void> {
-  return ExpoDynamicAppIconModule.setAppIcon(name);
+export function setAppIconAsync(name: IconName): Promise<void> {
+  return ExpoDynamicAppIconModule.setAppIconAsync(name);
 }
 
 /**
- * Switches back to the primary app icon. Behaves like `setAppIcon`, and
+ * Switches back to the primary app icon. Behaves like `setAppIconAsync`, and
  * resolves without doing anything if the primary icon is already in use.
  */
-export function resetAppIcon(): Promise<void> {
-  return ExpoDynamicAppIconModule.resetAppIcon();
+export function resetAppIconAsync(): Promise<void> {
+  return ExpoDynamicAppIconModule.resetAppIconAsync();
 }
 
 /**
- * Resolves to the current alternate icon, or `null` for the primary icon.
+ * Returns the current alternate icon, or `null` for the primary icon. Cheap
+ * enough to call during render.
  */
-export function getAppIcon(): Promise<IconName | null> {
-  return ExpoDynamicAppIconModule.getAppIcon() as Promise<IconName | null>;
+export function getAppIcon(): IconName | null {
+  return ExpoDynamicAppIconModule.getAppIcon() as IconName | null;
+}
+
+/**
+ * Like `getAppIcon`, but reads the icon off the JavaScript thread.
+ */
+export function getAppIconAsync(): Promise<IconName | null> {
+  return ExpoDynamicAppIconModule.getAppIconAsync() as Promise<IconName | null>;
 }

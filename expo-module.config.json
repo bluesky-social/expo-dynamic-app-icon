@@ -1,6 +1,7 @@
 {
   "platforms": ["ios", "android", "web"],
   "ios": {
-    "modules": ["ExpoDynamicAppIconModule"]
+    "modules": ["ExpoDynamicAppIconModule"],
+    "appDelegateSubscribers": ["CurrentAppIconAppDelegateSubscriber"]
   }
 }

@@ -10,17 +10,20 @@ import kotlinx.coroutines.withContext
 @ExpoModule("ExpoDynamicAppIcon")
 class ExpoDynamicAppIconModule : Module() {
   @JS
-  suspend fun getAppIcon(): String? = withContext(Dispatchers.IO) {
+  fun getAppIcon(): String? = DynamicAppIcons.current(androidContext)
+
+  @JS
+  suspend fun getAppIconAsync(): String? = withContext(Dispatchers.IO) {
     DynamicAppIcons.current(androidContext)
   }
 
   @JS
-  suspend fun setAppIcon(name: String): Unit = withContext(Dispatchers.IO) {
+  suspend fun setAppIconAsync(name: String): Unit = withContext(Dispatchers.IO) {
     DynamicAppIcons.set(androidContext, name)
   }
 
   @JS
-  suspend fun resetAppIcon(): Unit = withContext(Dispatchers.IO) {
+  suspend fun resetAppIconAsync(): Unit = withContext(Dispatchers.IO) {
     DynamicAppIcons.set(androidContext, null)
   }
 }

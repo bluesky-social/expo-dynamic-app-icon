@@ -3,19 +3,18 @@ import UIKit
 
 @ExpoModule("ExpoDynamicAppIcon")
 public final class ExpoDynamicAppIconModule: Module {
-  @JS
-  @MainActor
-  func getAppIcon() async -> String? {
-    UIApplication.shared.alternateIconName
+  @JS("getAppIcon", .withAsync("getAppIconAsync"))
+  func getAppIcon() -> String? {
+    CurrentAppIcon.name
   }
 
-  @JS
+  @JS("setAppIconAsync")
   @MainActor
   func setAppIcon(name: String) async throws {
     try await changeIcon(to: name)
   }
 
-  @JS
+  @JS("resetAppIconAsync")
   @MainActor
   func resetAppIcon() async throws {
     try await changeIcon(to: nil)
@@ -36,6 +35,7 @@ public final class ExpoDynamicAppIconModule: Module {
       throw AppIconException.notFound(name)
     }
 
+    defer { CurrentAppIcon.name = app.alternateIconName }
     do {
       try await app.setAlternateIconName(name)
     } catch {
