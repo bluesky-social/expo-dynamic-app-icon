@@ -1,6 +1,7 @@
 import {
   getAppIcon,
   IconName,
+  resetAppIcon,
   setAppIcon,
 } from "@bsky.app/expo-dynamic-app-icon";
 import { useEffect, useState } from "react";
@@ -22,7 +23,7 @@ export default function App() {
 
   // For testing from the command line, e.g. dynamicappiconexample://set/dark
   useEffect(() => {
-    const onUrl = (url: string | null) => {
+    const onUrl = (url?: string | null) => {
       const name = url?.match(/:\/\/set\/(\w+)/)?.[1];
       if (name) change(name === "default" ? null : (name as IconName));
     };
@@ -34,10 +35,10 @@ export default function App() {
   async function change(name: IconName | null) {
     setError(undefined);
     try {
-      await setAppIcon(name);
+      await (name ? setAppIcon(name) : resetAppIcon());
       setIcon(await getAppIcon());
     } catch (e) {
-      setError(String(e));
+      setError(`${(e as { code?: string }).code}: ${(e as Error).message}`);
     }
   }
 
@@ -52,7 +53,7 @@ export default function App() {
       }}
     >
       <Text testID="current-icon">
-        Current icon: {icon === undefined ? "…" : (icon ?? "default")}
+        Current icon: {icon === undefined ? "…" : icon ?? "default"}
       </Text>
       {error && <Text style={{ color: "red" }}>{error}</Text>}
       <Button title="Default" onPress={() => change(null)} />

@@ -6,7 +6,7 @@ Change the app icon at runtime in Expo apps.
 - Android: legacy or adaptive icons, including themed (monochrome) icons
 - Your other intent filters (deep links, share targets) keep working whatever icon is picked
 
-Requires Expo SDK 54 or later, and Xcode 26 or later for `.icon` files.
+Requires Expo SDK 58 or later (expo-modules-core 58.0.15+), since the native modules use the Expo Modules API 2.0. `.icon` files need Xcode 26 or later.
 
 Upgrading from 1.x? See [Migrating from 1.x](#migrating-from-1x).
 
@@ -81,23 +81,27 @@ declare module "@bsky.app/expo-dynamic-app-icon" {
 ## Use
 
 ```ts
-import { getAppIcon, setAppIcon } from "@bsky.app/expo-dynamic-app-icon";
+import {
+  getAppIcon,
+  resetAppIcon,
+  setAppIcon,
+} from "@bsky.app/expo-dynamic-app-icon";
 
 await setAppIcon("dark"); // switch to an alternate icon
-await setAppIcon(null); // back to the primary icon
+await resetAppIcon(); // back to the primary icon
 
 const icon = await getAppIcon(); // "dark", or null for the primary icon
 ```
 
-`setAppIcon` rejects with one of these codes:
+`setAppIcon` and `resetAppIcon` reject with one of these codes:
 
-| Code                       | Meaning                                                   |
-| -------------------------- | --------------------------------------------------------- |
+| Code                       | Meaning                                                             |
+| -------------------------- | ------------------------------------------------------------------- |
 | `ERR_APP_ICON_NOT_FOUND`   | No icon with that name in this build. Rebuild after config changes. |
-| `ERR_APP_ICON_UNSUPPORTED` | The device can't change icons, or the plugin isn't applied. |
-| `ERR_APP_ICON_FAILED`      | The OS refused the change.                                |
+| `ERR_APP_ICON_UNSUPPORTED` | The device can't change icons, or the plugin isn't applied.         |
+| `ERR_APP_ICON_FAILED`      | The OS refused the change.                                          |
 
-Both functions throw `UnavailabilityError` on web.
+All three functions throw `UnavailabilityError` on web.
 
 ### Platform behaviour
 
@@ -112,6 +116,7 @@ You can remove icons from the config at any time. Users who had picked a removed
 
 ### Config
 
+- Expo SDK 58 or later is required.
 - The array form (`["./a.png", "./b.png"]`) is gone. Use the object form.
 - `prerendered` is gone. iOS has ignored `UIPrerenderedIcon` since iOS 7. Delete it.
 - Image paths must be PNGs, or `.icon` files for iOS.
@@ -119,13 +124,14 @@ You can remove icons from the config at any time. Users who had picked a removed
 
 ### API
 
-| 1.x                                                  | 2.0                                                    |
-| ---------------------------------------------------- | ------------------------------------------------------ |
-| `setAppIcon(name)` returned the name, or `false`     | `await setAppIcon(name)` resolves, or rejects with a code |
-| `getAppIcon()` returned a string synchronously       | `await getAppIcon()`                                    |
-| `"DEFAULT"` meant the primary icon                   | `null` means the primary icon                           |
-| Types were generated into `node_modules` at prebuild | Augment `Register` (see [TypeScript](#typescript))      |
-| Android closed the app after switching               | The app keeps running; the switch may wait until it's in the background |
+| 1.x                                                      | 2.0                                                                     |
+| -------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `setAppIcon(name)` returned the name, or `false`         | `await setAppIcon(name)` resolves, or rejects with a code               |
+| `getAppIcon()` returned a string synchronously           | `await getAppIcon()`                                                    |
+| `setAppIcon(null)` went back to the primary icon         | `await resetAppIcon()`                                                  |
+| `getAppIcon()` returned `"DEFAULT"` for the primary icon | `getAppIcon()` resolves to `null`                                       |
+| Types were generated into `node_modules` at prebuild     | Augment `Register` (see [TypeScript](#typescript))                      |
+| Android closed the app after switching                   | The app keeps running; the switch may wait until it's in the background |
 
 ### What happens on users' devices
 

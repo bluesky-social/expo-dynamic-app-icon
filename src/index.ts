@@ -20,7 +20,7 @@ export type IconName = Register extends { iconName: infer T extends string }
   : string;
 
 /**
- * Switches the app icon. Pass `null` to go back to the primary icon.
+ * Switches to an alternate app icon.
  *
  * Rejects with `ERR_APP_ICON_NOT_FOUND` if the icon isn't in the build,
  * `ERR_APP_ICON_UNSUPPORTED` if the device can't change icons, or
@@ -34,8 +34,16 @@ export type IconName = Register extends { iconName: infer T extends string }
  * app's screens when the icon they were opened from is disabled. `getAppIcon`
  * reports the new icon straight away.
  */
-export function setAppIcon(name: IconName | null): Promise<void> {
+export function setAppIcon(name: IconName): Promise<void> {
   return ExpoDynamicAppIconModule.setAppIcon(name);
+}
+
+/**
+ * Switches back to the primary app icon. Behaves like `setAppIcon`, and
+ * resolves without doing anything if the primary icon is already in use.
+ */
+export function resetAppIcon(): Promise<void> {
+  return ExpoDynamicAppIconModule.resetAppIcon();
 }
 
 /**

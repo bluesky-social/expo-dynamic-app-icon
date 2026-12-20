@@ -1,7 +1,8 @@
 import { NativeModule, requireNativeModule } from "expo";
 
 declare class ExpoDynamicAppIconModule extends NativeModule {
-  setAppIcon(name: string | null): Promise<void>;
+  setAppIcon(name: string): Promise<void>;
+  resetAppIcon(): Promise<void>;
   getAppIcon(): Promise<string | null>;
 }
 
