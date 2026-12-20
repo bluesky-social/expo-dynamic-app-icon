@@ -25,15 +25,15 @@ public final class ExpoDynamicAppIconModule: Module {
   private func changeIcon(to name: String?) async throws {
     let app = UIApplication.shared
 
+    // iOS shows the "icon changed" alert even when nothing changes.
+    if app.alternateIconName == name {
+      return
+    }
     guard app.supportsAlternateIcons else {
       throw AppIconException.unsupported()
     }
     if let name, !Self.alternateIconNames().contains(name) {
       throw AppIconException.notFound(name)
-    }
-    // iOS shows the "icon changed" alert even when nothing changes.
-    if app.alternateIconName == name {
-      return
     }
 
     do {
