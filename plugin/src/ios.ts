@@ -3,19 +3,32 @@ import {
   ConfigPlugin,
   InfoPlist,
   IOSConfig,
+  WarningAggregator,
   XcodeProject,
   withDangerousMod,
   withInfoPlist,
   withXcodeProject,
 } from "expo/config-plugins";
+import { execFile, execFileSync } from "child_process";
 import fs from "fs";
+import os from "os";
 import path from "path";
+import { promisify } from "util";
 
 import type { ResolvedIcon } from "./props";
 
 const GROUP_NAME = "DynamicAppIcons";
 const ASSET_CATALOG = "DynamicAppIcons.xcassets";
 const ALTERNATE_ICONS_SETTING = "ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES";
+// Must match AppIconPreviews.swift.
+const PREVIEW_SET = "DynamicAppIconPreview";
+const PREVIEW_POINTS = 96;
+const PREVIEW_SCALE = 3;
+
+/** `ios.icon` from the app config. */
+export type PrimaryIosIcon =
+  | string
+  | { light?: string; dark?: string; tinted?: string };
 
 function isIconComposerFile(file: string) {
   return path.extname(file).toLowerCase() === ".icon";
@@ -30,23 +43,28 @@ function getIosIcons(icons: ResolvedIcon[]) {
 /**
  * The files the Xcode project should reference, relative to the group. actool
  * names each alternate icon after its `.icon` file or `.appiconset` folder,
- * which is the name passed to setAlternateIconName.
+ * which is the name passed to setAlternateIconName. The asset catalog holds
+ * PNG icons and the in-app previews.
  */
 export function getProjectFiles(icons: ResolvedIcon[]) {
   const iosIcons = getIosIcons(icons);
-  const files = iosIcons
-    .filter((icon) => isIconComposerFile(icon.ios))
-    .map((icon) => `${icon.name}.icon`);
-  if (iosIcons.some((icon) => !isIconComposerFile(icon.ios))) {
-    files.push(ASSET_CATALOG);
+  if (iosIcons.length === 0) {
+    return [];
   }
-  return files;
+  return [
+    ...iosIcons
+      .filter((icon) => isIconComposerFile(icon.ios))
+      .map((icon) => `${icon.name}.icon`),
+    ASSET_CATALOG,
+  ];
 }
 
 export async function writeIosAssets(
   projectRoot: string,
   iosProjectDir: string,
-  icons: ResolvedIcon[]
+  icons: ResolvedIcon[],
+  primaryIcon?: PrimaryIosIcon,
+  ictool: string | null = findIctool()
 ) {
   const outputDir = path.join(iosProjectDir, GROUP_NAME);
   await fs.promises.rm(outputDir, { recursive: true, force: true });
@@ -55,62 +73,261 @@ export async function writeIosAssets(
   if (iosIcons.length === 0) {
     return;
   }
-  await fs.promises.mkdir(outputDir, { recursive: true });
+  const catalogDir = path.join(outputDir, ASSET_CATALOG);
+  await fs.promises.mkdir(catalogDir, { recursive: true });
+  await writeContents(catalogDir, {});
+
+  const previews: { setName: string; light: string; dark?: string }[] = [];
 
   for (const icon of iosIcons) {
     const src = path.resolve(projectRoot, icon.ios);
+    const setName = `${PREVIEW_SET}-${icon.name}`;
 
     if (isIconComposerFile(icon.ios)) {
-      if (!fs.existsSync(path.join(src, "icon.json"))) {
-        throw new Error(
-          `[expo-dynamic-app-icon] Icon "${icon.name}": "${icon.ios}" is not an Icon Composer file (no icon.json inside).`
-        );
-      }
+      assertIconComposerFile(src, `Icon "${icon.name}": "${icon.ios}"`);
       await fs.promises.cp(src, path.join(outputDir, `${icon.name}.icon`), {
         recursive: true,
       });
+      previews.push({ setName, light: src, dark: src });
       continue;
     }
 
-    const catalogDir = path.join(outputDir, ASSET_CATALOG);
     const iconSetDir = path.join(catalogDir, `${icon.name}.appiconset`);
     await fs.promises.mkdir(iconSetDir, { recursive: true });
+    const iconPng = path.join(iconSetDir, "icon.png");
     await fs.promises.writeFile(
-      path.join(catalogDir, "Contents.json"),
-      JSON.stringify({ info: { author: "expo", version: 1 } }, null, 2)
+      iconPng,
+      await flattenIcon(projectRoot, icon.ios)
     );
-
-    // The App Store rejects app icons with an alpha channel.
-    const { source } = await generateImageAsync(
-      { projectRoot, cacheType: "expo-dynamic-app-icon-ios" },
-      {
-        src,
-        name: "icon_1024.png",
-        width: 1024,
-        height: 1024,
-        resizeMode: "cover",
-        removeTransparency: true,
-        backgroundColor: "#ffffff",
-      }
-    );
-    await fs.promises.writeFile(path.join(iconSetDir, "icon.png"), source);
-    await fs.promises.writeFile(
-      path.join(iconSetDir, "Contents.json"),
-      JSON.stringify(
+    await writeContents(iconSetDir, {
+      images: [
         {
-          images: [
-            {
-              filename: "icon.png",
-              idiom: "universal",
-              platform: "ios",
-              size: "1024x1024",
-            },
-          ],
-          info: { author: "expo", version: 1 },
+          filename: "icon.png",
+          idiom: "universal",
+          platform: "ios",
+          size: "1024x1024",
         },
-        null,
-        2
+      ],
+    });
+    previews.push({ setName, light: iconPng });
+  }
+
+  if (!ictool) {
+    WarningAggregator.addWarningIOS(
+      "expo-dynamic-app-icon",
+      "Skipped the in-app icon previews, because Icon Composer's ictool wasn't found. They need Xcode 26 or later."
+    );
+    return;
+  }
+
+  const primary = await resolvePrimaryPreview(projectRoot, primaryIcon);
+  if (primary) {
+    previews.push({ setName: PREVIEW_SET, ...primary });
+  }
+
+  const tmpDir = await fs.promises.mkdtemp(
+    path.join(os.tmpdir(), "expo-dynamic-app-icon-")
+  );
+  try {
+    // Settle every render before the finally block deletes their inputs.
+    const results = await Promise.allSettled(
+      previews.map((preview) =>
+        writePreviewSet(ictool, tmpDir, catalogDir, preview)
       )
+    );
+    for (const result of results) {
+      if (result.status === "rejected") {
+        throw result.reason;
+      }
+    }
+  } finally {
+    await fs.promises.rm(tmpDir, { recursive: true, force: true });
+  }
+}
+
+function assertIconComposerFile(src: string, where: string) {
+  if (!fs.existsSync(path.join(src, "icon.json"))) {
+    throw new Error(
+      `[expo-dynamic-app-icon] ${where} is not an Icon Composer file (no icon.json inside).`
+    );
+  }
+}
+
+// The App Store rejects app icons with an alpha channel.
+async function flattenIcon(projectRoot: string, src: string) {
+  const { source } = await generateImageAsync(
+    { projectRoot, cacheType: "expo-dynamic-app-icon-ios" },
+    {
+      src: path.resolve(projectRoot, src),
+      name: "icon_1024.png",
+      width: 1024,
+      height: 1024,
+      resizeMode: "cover",
+      removeTransparency: true,
+      backgroundColor: "#ffffff",
+    }
+  );
+  return source;
+}
+
+async function writeContents(dir: string, contents: object) {
+  await fs.promises.writeFile(
+    path.join(dir, "Contents.json"),
+    JSON.stringify(
+      { ...contents, info: { author: "expo", version: 1 } },
+      null,
+      2
+    )
+  );
+}
+
+async function resolvePrimaryPreview(
+  projectRoot: string,
+  primaryIcon: PrimaryIosIcon | undefined
+): Promise<{ light: string; dark?: string } | null> {
+  if (typeof primaryIcon === "string") {
+    const src = path.resolve(projectRoot, primaryIcon);
+    if (isIconComposerFile(primaryIcon)) {
+      assertIconComposerFile(src, `"ios.icon" ("${primaryIcon}")`);
+      return { light: src, dark: src };
+    }
+    return { light: src };
+  }
+  if (primaryIcon?.light) {
+    return {
+      light: path.resolve(projectRoot, primaryIcon.light),
+      dark: primaryIcon.dark && path.resolve(projectRoot, primaryIcon.dark),
+    };
+  }
+  return null;
+}
+
+/**
+ * Xcode doesn't put ictool on the PATH, but ships it inside Icon Composer
+ * from Xcode 26.
+ */
+export function findIctool(): string | null {
+  if (process.platform !== "darwin") {
+    return null;
+  }
+  try {
+    const developerDir = execFileSync("xcode-select", ["-p"], {
+      encoding: "utf8",
+    }).trim();
+    const ictool = path.join(
+      developerDir,
+      "..",
+      "Applications",
+      "Icon Composer.app",
+      "Contents",
+      "Executables",
+      "ictool"
+    );
+    return fs.existsSync(ictool) ? ictool : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Renders a picture of the icon as the home screen shows it, mask and glass
+ * included, for `getAppIconImage`. UIKit can't load app icons as images.
+ */
+async function writePreviewSet(
+  ictool: string,
+  tmpDir: string,
+  catalogDir: string,
+  preview: { setName: string; light: string; dark?: string }
+) {
+  const setDir = path.join(catalogDir, `${preview.setName}.imageset`);
+  await fs.promises.mkdir(setDir, { recursive: true });
+
+  const variants = [{ file: "light.png", src: preview.light, dark: false }];
+  if (preview.dark) {
+    variants.push({ file: "dark.png", src: preview.dark, dark: true });
+  }
+
+  for (const variant of variants) {
+    // A PNG still gets masked like the home screen does it.
+    const document = isIconComposerFile(variant.src)
+      ? variant.src
+      : await wrapPng(
+          tmpDir,
+          `${preview.setName}-${variant.file}`,
+          variant.src
+        );
+    // A dark PNG is already dark, so it's rendered as is.
+    const rendition =
+      variant.dark && isIconComposerFile(variant.src) ? "Dark" : "Default";
+    await runIctool(
+      ictool,
+      document,
+      rendition,
+      path.join(setDir, variant.file)
+    );
+  }
+
+  await writeContents(setDir, {
+    images: variants.map((variant) => ({
+      ...(variant.dark && {
+        appearances: [{ appearance: "luminosity", value: "dark" }],
+      }),
+      filename: variant.file,
+      idiom: "universal",
+      scale: `${PREVIEW_SCALE}x`,
+    })),
+    properties: { "compression-type": "lossy" },
+  });
+}
+
+async function wrapPng(tmpDir: string, name: string, png: string) {
+  const document = path.join(tmpDir, `${name}.icon`);
+  await fs.promises.mkdir(path.join(document, "Assets"), { recursive: true });
+  await fs.promises.copyFile(png, path.join(document, "Assets", "image.png"));
+  await fs.promises.writeFile(
+    path.join(document, "icon.json"),
+    JSON.stringify({
+      groups: [{ layers: [{ glass: false, "image-name": "image.png" }] }],
+      "supported-platforms": { squares: "shared" },
+    })
+  );
+  return document;
+}
+
+async function runIctool(
+  ictool: string,
+  document: string,
+  rendition: string,
+  output: string
+) {
+  const size = String(PREVIEW_POINTS);
+  try {
+    await promisify(execFile)(ictool, [
+      document,
+      "--export-image",
+      "--output-file",
+      output,
+      "--platform",
+      "iOS",
+      "--rendition",
+      rendition,
+      "--width",
+      size,
+      "--height",
+      size,
+      "--scale",
+      String(PREVIEW_SCALE),
+    ]);
+  } catch (error) {
+    throw new Error(
+      `[expo-dynamic-app-icon] ictool couldn't render "${document}": ${
+        (error as Error).message
+      }`
+    );
+  }
+  if (!fs.existsSync(output)) {
+    throw new Error(
+      `[expo-dynamic-app-icon] ictool didn't render "${document}".`
     );
   }
 }
@@ -325,7 +542,8 @@ export const withIosDynamicAppIcons: ConfigPlugin<ResolvedIcon[]> = (
           config.modRequest.platformProjectRoot,
           config.modRequest.projectName!
         ),
-        icons
+        icons,
+        config.ios?.icon ?? config.icon
       );
       return config;
     },

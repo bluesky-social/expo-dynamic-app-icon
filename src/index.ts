@@ -1,5 +1,12 @@
 import ExpoDynamicAppIconModule from "./ExpoDynamicAppIconModule";
 
+export {
+  AppIcon,
+  type AppIconAppearance,
+  type AppIconProps,
+  getAppIconImage,
+} from "./AppIcon";
+
 /**
  * Augment this interface to narrow `IconName` to the icons in your config
  * plugin:

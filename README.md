@@ -5,6 +5,7 @@ Change the app icon at runtime in Expo apps.
 - iOS: Icon Composer (`.icon`) files, or plain PNGs, compiled by Xcode's asset catalog compiler
 - Android: legacy or adaptive icons, including themed (monochrome) icons
 - Your other intent filters (deep links, share targets) keep working whatever icon is picked
+- An `AppIcon` component that shows icons as the home screen does, for icon pickers
 
 Requires Expo SDK 58 or later (expo-modules-core 58.0.15+), since the native modules use the Expo Modules API 2.0. `.icon` files need Xcode 26 or later.
 
@@ -103,7 +104,24 @@ const icon = getAppIcon(); // "dark", or null for the primary icon
 | `ERR_APP_ICON_UNSUPPORTED` | The device can't change icons, or the plugin isn't applied.         |
 | `ERR_APP_ICON_FAILED`      | The OS refused the change.                                          |
 
-All three functions throw `UnavailabilityError` on web.
+The functions throw `UnavailabilityError` on web.
+
+### Showing icons in the app
+
+`AppIcon` shows an icon the way the home screen does, for building an icon picker:
+
+```tsx
+import { AppIcon } from "@bsky.app/expo-dynamic-app-icon";
+
+<AppIcon name="dark" size={60} />; // name={null} for the primary icon
+```
+
+It follows the color scheme, or takes `appearance="light" | "dark"`. It renders an empty box if there's no picture of the icon. `getAppIconImage(name, { appearance })` returns the picture's file URI directly, or `null`, for use with another image component.
+
+- **iOS** can't load app icons as images, so the plugin renders a 96pt picture of each icon at prebuild, with Icon Composer's `ictool`. That gives the real mask, glass and dark variant. `ictool` ships with Xcode 26, so the pictures are only rendered on a Mac with Xcode 26 or later. Elsewhere, prebuild warns and `AppIcon` stays empty. The primary icon gets a picture too, from `ios.icon` or else `icon`, as long as there's at least one iOS alternate icon. PNG icons get the home screen mask, and a dark variant only if `ios.icon` gives a separate `dark` PNG.
+- **Android** draws the icon itself, so an adaptive icon comes out in the device's icon shape. `appearance` does nothing.
+
+Pictures are written to the caches directory the first time each is shown after an install.
 
 ### Platform behaviour
 

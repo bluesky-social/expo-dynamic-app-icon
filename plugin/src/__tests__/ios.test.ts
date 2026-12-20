@@ -4,7 +4,13 @@ import os from "os";
 import path from "path";
 import xcode from "xcode";
 
-import { removeV1InfoPlistIcons, setIconProject, writeIosAssets } from "../ios";
+import {
+  findIctool,
+  getProjectFiles,
+  removeV1InfoPlistIcons,
+  setIconProject,
+  writeIosAssets,
+} from "../ios";
 import { resolveIcons } from "../props";
 
 const PROJECT_NAME = "expodynamicappiconexample";
@@ -34,6 +40,17 @@ const icons = resolveIcons({
   dark: { ios: "./dark.icon" },
   light: { ios: "./light.png" },
   androidOnly: { android: "./a.png" },
+});
+
+describe(getProjectFiles, () => {
+  it("always includes the asset catalog, which holds the previews", () => {
+    expect(
+      getProjectFiles(resolveIcons({ dark: { ios: "./dark.icon" } }))
+    ).toEqual(["dark.icon", "DynamicAppIcons.xcassets"]);
+    expect(
+      getProjectFiles(resolveIcons({ a: { android: "./a.png" } }))
+    ).toEqual([]);
+  });
 });
 
 describe(setIconProject, () => {
@@ -161,6 +178,8 @@ describe(writeIosAssets, () => {
 
   // image-utils caches under projectRoot, so share one across tests
   beforeAll(async () => {
+    // Without ictool, the plugin warns that it skipped the previews.
+    jest.spyOn(console, "warn").mockImplementation(() => {});
     projectRoot = await fs.promises.mkdtemp(path.join(os.tmpdir(), "dai-ios-"));
     iosProjectDir = path.join(projectRoot, "ios", PROJECT_NAME);
     await fs.promises.cp(FIXTURES, projectRoot, { recursive: true });
@@ -177,7 +196,9 @@ describe(writeIosAssets, () => {
       resolveIcons({
         dark: { ios: "./dark.icon" },
         light: { ios: "./icon.png" },
-      })
+      }),
+      undefined,
+      null
     );
 
     const outputDir = path.join(iosProjectDir, "DynamicAppIcons");
@@ -212,7 +233,7 @@ describe(writeIosAssets, () => {
   it("deletes previous output", async () => {
     const stale = path.join(iosProjectDir, "DynamicAppIcons", "old.icon");
     await fs.promises.mkdir(stale, { recursive: true });
-    await writeIosAssets(projectRoot, iosProjectDir, []);
+    await writeIosAssets(projectRoot, iosProjectDir, [], undefined, null);
     expect(fs.existsSync(path.join(iosProjectDir, "DynamicAppIcons"))).toBe(
       false
     );
@@ -224,8 +245,77 @@ describe(writeIosAssets, () => {
       writeIosAssets(
         projectRoot,
         iosProjectDir,
-        resolveIcons({ dark: { ios: "./empty.icon" } })
+        resolveIcons({ dark: { ios: "./empty.icon" } }),
+        undefined,
+        null
       )
     ).rejects.toThrow(/not an Icon Composer file/);
   });
+
+  it("skips previews without ictool", async () => {
+    await writeIosAssets(
+      projectRoot,
+      iosProjectDir,
+      resolveIcons({ dark: { ios: "./dark.icon" } }),
+      "./dark.icon",
+      null
+    );
+    const catalog = path.join(
+      iosProjectDir,
+      "DynamicAppIcons",
+      "DynamicAppIcons.xcassets"
+    );
+    expect(await fs.promises.readdir(catalog)).toEqual(["Contents.json"]);
+  });
+
+  const ictool = findIctool();
+  (ictool ? it : it.skip)(
+    "renders previews with ictool, with a dark variant for .icon files",
+    async () => {
+      await writeIosAssets(
+        projectRoot,
+        iosProjectDir,
+        resolveIcons({
+          dark: { ios: "./dark.icon" },
+          light: { ios: "./icon.png" },
+        }),
+        "./dark.icon",
+        ictool
+      );
+      const catalog = path.join(
+        iosProjectDir,
+        "DynamicAppIcons",
+        "DynamicAppIcons.xcassets"
+      );
+      const contents = (set: string) =>
+        JSON.parse(
+          fs.readFileSync(path.join(catalog, set, "Contents.json"), "utf8")
+        );
+
+      for (const set of [
+        "DynamicAppIconPreview.imageset",
+        "DynamicAppIconPreview-dark.imageset",
+      ]) {
+        expect(contents(set).images).toEqual([
+          { filename: "light.png", idiom: "universal", scale: "3x" },
+          {
+            appearances: [{ appearance: "luminosity", value: "dark" }],
+            filename: "dark.png",
+            idiom: "universal",
+            scale: "3x",
+          },
+        ]);
+      }
+      expect(contents("DynamicAppIconPreview-light.imageset").images).toEqual([
+        { filename: "light.png", idiom: "universal", scale: "3x" },
+      ]);
+
+      const png = await fs.promises.readFile(
+        path.join(catalog, "DynamicAppIconPreview-light.imageset", "light.png")
+      );
+      expect(png.readUInt32BE(16)).toBe(288);
+      // Colour type 6 is RGBA: the corners are masked off.
+      expect(png[25]).toBe(6);
+    }
+  );
 });

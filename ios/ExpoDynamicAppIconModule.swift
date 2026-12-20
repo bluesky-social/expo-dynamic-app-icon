@@ -8,6 +8,11 @@ public final class ExpoDynamicAppIconModule: Module {
     CurrentAppIcon.name
   }
 
+  @JS
+  func getAppIconImage(name: String?, dark: Bool) -> String? {
+    AppIconPreviews.uri(for: name, dark: dark)
+  }
+
   @JS("setAppIconAsync")
   @MainActor
   func setAppIcon(name: String) async throws {

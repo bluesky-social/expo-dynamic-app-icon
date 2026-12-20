@@ -5,6 +5,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
+import android.graphics.drawable.Drawable
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
@@ -50,6 +51,15 @@ internal object DynamicAppIcons {
     // One lookup of enabled components, so a swap in flight can't be read half done.
     return activities(context, includeDisabled = false)
       .firstNotNullOfOrNull { toIconAlias(context, it)?.iconName }
+  }
+
+  /** The icon's drawable, from its alias, or the app's icon if the plugin isn't applied. */
+  @Suppress("DEPRECATION")
+  fun icon(context: Context, iconName: String?): Drawable? {
+    val pm = context.packageManager
+    val alias = aliases(context).firstOrNull { it.iconName == iconName }
+      ?: return if (iconName == null) context.applicationInfo.loadUnbadgedIcon(pm) else null
+    return pm.getActivityInfo(alias.component, PackageManager.MATCH_DISABLED_COMPONENTS).loadUnbadgedIcon(pm)
   }
 
   fun set(context: Context, iconName: String?): Unit = synchronized(lock) {

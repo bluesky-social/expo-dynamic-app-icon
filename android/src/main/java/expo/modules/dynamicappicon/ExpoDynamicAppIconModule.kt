@@ -13,6 +13,10 @@ class ExpoDynamicAppIconModule : Module() {
   fun getAppIcon(): String? = DynamicAppIcons.current(androidContext)
 
   @JS
+  fun getAppIconImage(name: String?, @Suppress("UNUSED_PARAMETER") dark: Boolean): String? =
+    AppIconPreviews.uri(androidContext, name)
+
+  @JS
   suspend fun setAppIconAsync(name: String): Unit = withContext(Dispatchers.IO) {
     DynamicAppIcons.set(androidContext, name)
   }
