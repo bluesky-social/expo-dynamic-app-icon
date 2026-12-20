@@ -1,0 +1,41 @@
+{
+  "groups": [
+    {
+      "layers": [
+        {
+          "fill": "none",
+          "glass": false,
+          "image-name": "butterfly.png",
+          "name": "butterfly"
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.5
+      },
+      "translucency": {
+        "enabled": true,
+        "value": 0.5
+      }
+    }
+  ],
+  "supported-platforms": {
+    "circles": [
+      "watchOS"
+    ],
+    "squares": "shared"
+  },
+  "fill-specializations": [
+    {
+      "value": {
+        "automatic-gradient": "srgb:0.08627,0.13725,0.22745,1.00000"
+      }
+    },
+    {
+      "appearance": "dark",
+      "value": {
+        "automatic-gradient": "srgb:0.03882,0.06176,0.10235,1.00000"
+      }
+    }
+  ]
+}
