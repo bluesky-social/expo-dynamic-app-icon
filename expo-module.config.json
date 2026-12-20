@@ -2,8 +2,5 @@
   "platforms": ["ios", "android", "web"],
   "ios": {
     "modules": ["ExpoDynamicAppIconModule"]
-  },
-  "android": {
-    "modules": ["expo.modules.dynamicappicon.ExpoDynamicAppIconModule"]
   }
 }

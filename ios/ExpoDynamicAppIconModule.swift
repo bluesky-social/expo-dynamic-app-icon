@@ -1,46 +1,46 @@
 import ExpoModulesCore
 import UIKit
 
-public class ExpoDynamicAppIconModule: Module {
-  public func definition() -> ModuleDefinition {
-    Name("ExpoDynamicAppIcon")
+@ExpoModule("ExpoDynamicAppIcon")
+public final class ExpoDynamicAppIconModule: Module {
+  @JS
+  @MainActor
+  func getAppIcon() async -> String? {
+    UIApplication.shared.alternateIconName
+  }
 
-    // UIApplication is main-thread only, so both functions run on the main queue.
-    AsyncFunction("getAppIcon") { () -> String? in
-      MainActor.assumeIsolated {
-        UIApplication.shared.alternateIconName
-      }
+  @JS
+  @MainActor
+  func setAppIcon(name: String) async throws {
+    try await changeIcon(to: name)
+  }
+
+  @JS
+  @MainActor
+  func resetAppIcon() async throws {
+    try await changeIcon(to: nil)
+  }
+
+  @MainActor
+  private func changeIcon(to name: String?) async throws {
+    let app = UIApplication.shared
+
+    guard app.supportsAlternateIcons else {
+      throw AppIconException.unsupported()
     }
-    .runOnQueue(.main)
-
-    AsyncFunction("setAppIcon") { (name: String?, promise: Promise) in
-      MainActor.assumeIsolated {
-        let app = UIApplication.shared
-
-        guard app.supportsAlternateIcons else {
-          promise.reject(AppIconException.unsupported())
-          return
-        }
-        if let name, !Self.alternateIconNames().contains(name) {
-          promise.reject(AppIconException.notFound(name))
-          return
-        }
-        // iOS shows the "icon changed" alert even when nothing changes.
-        if app.alternateIconName == name {
-          promise.resolve()
-          return
-        }
-
-        app.setAlternateIconName(name) { error in
-          if let error {
-            promise.reject(AppIconException.failed(error))
-          } else {
-            promise.resolve()
-          }
-        }
-      }
+    if let name, !Self.alternateIconNames().contains(name) {
+      throw AppIconException.notFound(name)
     }
-    .runOnQueue(.main)
+    // iOS shows the "icon changed" alert even when nothing changes.
+    if app.alternateIconName == name {
+      return
+    }
+
+    do {
+      try await app.setAlternateIconName(name)
+    } catch {
+      throw AppIconException.failed(error)
+    }
   }
 
   // actool writes these into the built Info.plist from

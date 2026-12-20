@@ -1,23 +1,26 @@
 package expo.modules.dynamicappicon
 
-import android.content.Context
-import expo.modules.kotlin.exception.Exceptions
-import expo.modules.kotlin.modules.Module
-import expo.modules.kotlin.modules.ModuleDefinition
+import io.github.expo.modules.v2.ExpoModule
+import io.github.expo.modules.v2.JS
+import io.github.expo.modules.v2.Module
+import io.github.expo.modules.v2.react.androidContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
+@ExpoModule("ExpoDynamicAppIcon")
 class ExpoDynamicAppIconModule : Module() {
-  override fun definition() = ModuleDefinition {
-    Name("ExpoDynamicAppIcon")
-
-    AsyncFunction("getAppIcon") {
-      DynamicAppIcons.current(context)
-    }
-
-    AsyncFunction("setAppIcon") { name: String? ->
-      DynamicAppIcons.set(context, name)
-    }
+  @JS
+  suspend fun getAppIcon(): String? = withContext(Dispatchers.IO) {
+    DynamicAppIcons.current(androidContext)
   }
 
-  private val context: Context
-    get() = appContext.reactContext ?: throw Exceptions.ReactContextLost()
+  @JS
+  suspend fun setAppIcon(name: String): Unit = withContext(Dispatchers.IO) {
+    DynamicAppIcons.set(androidContext, name)
+  }
+
+  @JS
+  suspend fun resetAppIcon(): Unit = withContext(Dispatchers.IO) {
+    DynamicAppIcons.set(androidContext, null)
+  }
 }
