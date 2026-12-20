@@ -5,25 +5,22 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "splash": {
       "image": "./assets/splash.png",
       "resizeMode": "contain",
       "backgroundColor": "#ffffff"
     },
-    "updates": {
-      "fallbackToCacheTimeout": 0
-    },
-    "assetBundlePatterns": ["**/*"],
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "expo.modules.dynamicappicon.example"
+      "bundleIdentifier": "expo.modules.dynamicappicon.example",
+      "icon": "./assets/icons/default.icon"
     },
     "android": {
-      "edgeToEdgeEnabled": true,
       "adaptiveIcon": {
-        "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#FFFFFF"
+        "foregroundImage": "./assets/icons/android-foreground.png",
+        "monochromeImage": "./assets/icons/android-monochrome.png",
+        "backgroundColor": "#006AFF"
       },
       "package": "expo.modules.dynamicappicon.example"
     },
@@ -34,18 +31,49 @@
       [
         "@bsky.app/expo-dynamic-app-icon",
         {
-          "light": {
-            "ios": "./assets/ios_icon_default_light.png",
-            "android": "./assets/android_icon_default_light.png",
-            "prerendered": true
+          "midnight": {
+            "ios": "./assets/icons/midnight.icon",
+            "android": {
+              "foregroundImage": "./assets/icons/android-foreground.png",
+              "backgroundColor": "#16233A",
+              "monochromeImage": "./assets/icons/android-monochrome.png"
+            }
           },
-          "dark": {
-            "ios": "./assets/ios_icon_default_dark.png",
-            "android": "./assets/android_icon_default_dark.png",
-            "prerendered": true
+          "sunset": {
+            "ios": "./assets/icons/sunset.icon",
+            "android": {
+              "foregroundImage": "./assets/icons/android-foreground.png",
+              "backgroundColor": "#FF6A3D",
+              "monochromeImage": "./assets/icons/android-monochrome.png"
+            }
+          },
+          "forest": {
+            "ios": "./assets/icons/forest.icon",
+            "android": {
+              "foregroundImage": "./assets/icons/android-foreground.png",
+              "backgroundColor": "#12A26B",
+              "monochromeImage": "./assets/icons/android-monochrome.png"
+            }
+          },
+          "grape": {
+            "ios": "./assets/icons/grape.icon",
+            "android": {
+              "foregroundImage": "./assets/icons/android-foreground.png",
+              "backgroundColor": "#8A4DFF",
+              "monochromeImage": "./assets/icons/android-monochrome.png"
+            }
+          },
+          "mono": {
+            "ios": "./assets/icons/mono.png",
+            "android": {
+              "foregroundImage": "./assets/icons/android-foreground.png",
+              "backgroundColor": "#000000",
+              "monochromeImage": "./assets/icons/android-monochrome.png"
+            }
           }
         }
       ]
-    ]
+    ],
+    "scheme": "dynamicappiconexample"
   }
 }
