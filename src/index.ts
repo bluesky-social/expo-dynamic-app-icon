@@ -53,10 +53,3 @@ export function resetAppIconAsync(): Promise<void> {
 export function getAppIcon(): IconName | null {
   return ExpoDynamicAppIconModule.getAppIcon() as IconName | null;
 }
-
-/**
- * Like `getAppIcon`, but reads the icon off the JavaScript thread.
- */
-export function getAppIconAsync(): Promise<IconName | null> {
-  return ExpoDynamicAppIconModule.getAppIconAsync() as Promise<IconName | null>;
-}

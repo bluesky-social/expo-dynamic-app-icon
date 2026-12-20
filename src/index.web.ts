@@ -15,7 +15,3 @@ export async function resetAppIconAsync(): Promise<void> {
 export function getAppIcon(): IconName | null {
   throw new UnavailabilityError("ExpoDynamicAppIcon", "getAppIcon");
 }
-
-export async function getAppIconAsync(): Promise<IconName | null> {
-  throw new UnavailabilityError("ExpoDynamicAppIcon", "getAppIconAsync");
-}

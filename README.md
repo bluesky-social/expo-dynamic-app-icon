@@ -93,7 +93,7 @@ await resetAppIconAsync(); // back to the primary icon
 const icon = getAppIcon(); // "dark", or null for the primary icon
 ```
 
-`getAppIcon` is synchronous and cheap enough to call during render. `getAppIconAsync` returns the same thing as a promise, read off the JavaScript thread.
+`getAppIcon` is synchronous and cheap enough to call during render.
 
 `setAppIconAsync` and `resetAppIconAsync` reject with one of these codes:
 
@@ -103,7 +103,7 @@ const icon = getAppIcon(); // "dark", or null for the primary icon
 | `ERR_APP_ICON_UNSUPPORTED` | The device can't change icons, or the plugin isn't applied.         |
 | `ERR_APP_ICON_FAILED`      | The OS refused the change.                                          |
 
-All four functions throw `UnavailabilityError` on web.
+All three functions throw `UnavailabilityError` on web.
 
 ### Platform behaviour
 

@@ -3,7 +3,7 @@ import UIKit
 
 @ExpoModule("ExpoDynamicAppIcon")
 public final class ExpoDynamicAppIconModule: Module {
-  @JS("getAppIcon", .withAsync("getAppIconAsync"))
+  @JS
   func getAppIcon() -> String? {
     CurrentAppIcon.name
   }

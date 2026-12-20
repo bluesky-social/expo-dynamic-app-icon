@@ -1,6 +1,5 @@
 import {
   getAppIcon,
-  getAppIconAsync,
   IconName,
   resetAppIconAsync,
   setAppIconAsync,
@@ -33,7 +32,7 @@ export default function App() {
     setError(undefined);
     try {
       await (name ? setAppIconAsync(name) : resetAppIconAsync());
-      setIcon(await getAppIconAsync());
+      setIcon(getAppIcon());
     } catch (e) {
       setError(`${(e as { code?: string }).code}: ${(e as Error).message}`);
     }
